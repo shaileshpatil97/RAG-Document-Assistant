@@ -1,0 +1,16 @@
+﻿fastapi
+uvicorn
+langchain
+langchain-community
+langchain-experimental
+langchain-openai
+langchain-google-genai
+langchain-ollama
+faiss-cpu
+pypdf
+python-multipart
+python-dotenv
+openai
+google-generativeai
+ollama
+sentence-transformers

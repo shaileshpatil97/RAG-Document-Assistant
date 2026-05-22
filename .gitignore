@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+
+# Environment variables
+.env
+
+# Test and tooling cache
+.pytest_cache/
+.coverage
+
+# Local editor/project files
+.vscode/
+
+# RAG runtime artifacts
+data/documents/*.pdf
+data/vectorstore/*
+!data/documents/.gitkeep
+!data/vectorstore/.gitkeep
+.documents
+"documents/*.pdf" 

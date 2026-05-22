@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Document Assistant</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <button class="icon-btn" type="button" aria-label="Menu">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16"></path>
+          </svg>
+        </button>
+        <div class="sidebar-header-actions">
+          <button id="focusSearchBtn" class="icon-btn" type="button" aria-label="Search chats">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M20 20l-3.5-3.5"></path>
+            </svg>
+          </button>
+          <button id="closeSidebar" class="icon-btn sidebar-close" type="button" aria-label="Close sidebar">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="sidebar-search">
+        <label for="sessionSearch" class="sr-only">Search chats</label>
+        <input id="sessionSearch" class="search-input" type="search" placeholder="Search chats" autocomplete="off" />
+      </div>
+
+      <div class="sidebar-content">
+        <button id="newSessionBtn" class="new-chat-btn" type="button">
+          <span class="new-chat-icon">+</span>
+          <span>New chat</span>
+        </button>
+
+        <p class="chats-title">Chats</p>
+        <ul id="recentSessionsList" class="recent-list"></ul>
+
+        <div class="sidebar-hidden-controls">
+          <div class="session" id="sessionInfo">Session: initializing...</div>
+          <select id="sessionSelect" class="session-select" aria-label="Chat sessions"></select>
+          <div class="session-actions">
+            <button id="loadSessionBtn" class="mini-btn" type="button">Load</button>
+            <button id="refreshSessions" class="mini-btn" type="button">Refresh</button>
+          </div>
+          <div class="status" id="sessionStatus">Restore a previous session or start a new one.</div>
+        </div>
+
+        <div class="utility-panels" id="utilityPanels" hidden>
+          <section class="panel-block">
+            <p class="section-title">Projects</p>
+            <ul class="project-list">
+              <li class="project-item">ML Projects</li>
+              <li class="project-item">RAG Document Workspace</li>
+            </ul>
+          </section>
+
+          <section class="panel-block">
+            <p class="section-title">Upload</p>
+            <label class="upload-zone" id="uploadZone" for="fileInput">
+              <strong>Drop PDF here or click to upload</strong><br />
+              <small>Supports PDF files only</small>
+            </label>
+            <input id="fileInput" class="sr-only" type="file" accept="application/pdf" />
+
+            <div class="progress-wrap" id="progressWrap">
+              <div class="progress-label">
+                <span id="progressText">Uploading...</span>
+                <span id="progressPercent">0%</span>
+              </div>
+              <div class="progress"><span id="progressBar"></span></div>
+            </div>
+
+            <div class="status" id="uploadStatus"></div>
+          </section>
+
+          <section class="panel-block">
+            <div class="section-head">
+              <p class="section-title">Documents</p>
+              <button id="refreshDocs" class="mini-btn" type="button">Refresh</button>
+            </div>
+            <ul class="docs-list" id="docsList"></ul>
+            <div class="empty-docs" id="docsEmpty">No documents ingested yet.</div>
+          </section>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="desktop-topbar">
+        <div class="desktop-title">Chat Assistant</div>
+      </header>
+
+      <header class="mobile-topbar">
+        <button id="sidebarToggle" class="icon-btn" type="button" aria-label="Open sidebar">Menu</button>
+        <div class="mobile-title">RAG Document Q&A</div>
+        <span class="menu-icon" aria-hidden="true">AI</span>
+      </header>
+
+      <section class="chat" id="chat"></section>
+
+      <form class="composer" id="askForm">
+        <div class="input-shell">
+          <button id="composerUploadBtn" class="upload-input-btn" type="button" aria-label="Upload document">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M8 12l6.5-6.5a4 4 0 015.7 5.7l-7.6 7.6a6 6 0 11-8.5-8.5l7.6-7.6"></path>
+            </svg>
+          </button>
+          <input id="question" type="text" placeholder="Ask a question about your uploaded documents..." autocomplete="off" required />
+        </div>
+        <div class="composer-status" id="composerStatus"></div>
+        <div class="progress-wrap composer-progress" id="composerProgressWrap">
+          <div class="progress-label">
+            <span id="composerProgressText">Uploading...</span>
+            <span id="composerProgressPercent">0%</span>
+          </div>
+          <div class="progress"><span id="composerProgressBar"></span></div>
+        </div>
+        <button id="askBtn" class="primary-btn" type="submit">Ask</button>
+        <button id="clearBtn" class="clear-btn" type="button">Clear Chat</button>
+      </form>
+    </main>
+  </div>
+
+  <div id="questionModal" class="question-modal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="true"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="questionModalTitle">
+      <h2 id="questionModalTitle">Ask about your document</h2>
+      <p>Upload complete. Ask a question to get a grounded answer.</p>
+      <input id="modalQuestionInput" type="text" placeholder="Type your question" autocomplete="off" />
+      <div class="modal-actions">
+        <button id="modalAskBtn" class="primary-btn" type="button">Ask</button>
+        <button id="modalCloseBtn" class="clear-btn" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:8000";
+    const SESSION_STORAGE_KEY = "rag.activeSessionId";
+
+    const appEl = document.querySelector(".app");
+    const sidebarToggleBtn = document.getElementById("sidebarToggle");
+    const sidebarCloseBtn = document.getElementById("closeSidebar");
+    const sidebarBackdropEl = document.getElementById("sidebarBackdrop");
+    const focusSearchBtn = document.getElementById("focusSearchBtn");
+    const imagesToolBtn = document.getElementById("imagesToolBtn");
+    const appsToolBtn = document.getElementById("appsToolBtn");
+    const researchToolBtn = document.getElementById("researchToolBtn");
+    const utilityPanelsEl = document.getElementById("utilityPanels");
+
+    const chatEl = document.getElementById("chat");
+    const askForm = document.getElementById("askForm");
+    const askBtn = document.getElementById("askBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const questionInput = document.getElementById("question");
+    const docsListEl = document.getElementById("docsList");
+    const docsEmptyEl = document.getElementById("docsEmpty");
+    const uploadStatusEl = document.getElementById("uploadStatus");
+    const composerStatusEl = document.getElementById("composerStatus");
+    const uploadZone = document.getElementById("uploadZone");
+    const fileInput = document.getElementById("fileInput");
+    const sessionInfoEl = document.getElementById("sessionInfo");
+    const sessionSelectEl = document.getElementById("sessionSelect");
+    const sessionSearchInput = document.getElementById("sessionSearch");
+    const recentSessionsListEl = document.getElementById("recentSessionsList");
+    const loadSessionBtn = document.getElementById("loadSessionBtn");
+    const newSessionBtn = document.getElementById("newSessionBtn");
+    const refreshSessionsBtn = document.getElementById("refreshSessions");
+    const sessionStatusEl = document.getElementById("sessionStatus");
+
+    const progressWrap = document.getElementById("progressWrap");
+    const progressText = document.getElementById("progressText");
+    const progressPercent = document.getElementById("progressPercent");
+    const progressBar = document.getElementById("progressBar");
+    const composerProgressWrap = document.getElementById("composerProgressWrap");
+    const composerProgressText = document.getElementById("composerProgressText");
+    const composerProgressPercent = document.getElementById("composerProgressPercent");
+    const composerProgressBar = document.getElementById("composerProgressBar");
+
+    const refreshDocsBtn = document.getElementById("refreshDocs");
+    const composerUploadBtn = document.getElementById("composerUploadBtn");
+    const questionModal = document.getElementById("questionModal");
+    const modalQuestionInput = document.getElementById("modalQuestionInput");
+    const modalAskBtn = document.getElementById("modalAskBtn");
+    const modalCloseBtn = document.getElementById("modalCloseBtn");
+
+    let sessionId = "";
+    let sessionSummaries = [];
+    let sessionSearchTerm = "";
+
+    function createSessionId() {
+      if (window.crypto && typeof window.crypto.randomUUID === "function") {
+        return window.crypto.randomUUID();
+      }
+
+      return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+        const randomValue = (Math.random() * 16) | 0;
+        const normalized = char === "x" ? randomValue : (randomValue & 0x3) | 0x8;
+        return normalized.toString(16);
+      });
+    }
+
+    function isValidUuid(value) {
+      return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+    }
+
+    function readStoredSessionId() {
+      try {
+        return window.localStorage.getItem(SESSION_STORAGE_KEY);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function saveSessionId(value) {
+      try {
+        window.localStorage.setItem(SESSION_STORAGE_KEY, value);
+      } catch (_) {}
+    }
+
+    function setSessionStatus(message, tone = "muted") {
+      const toneColor = {
+        muted: "var(--muted)",
+        ok: "var(--ok)",
+        danger: "var(--danger)",
+      };
+      sessionStatusEl.textContent = message;
+      sessionStatusEl.style.color = toneColor[tone] || "var(--muted)";
+    }
+
+    function toggleUtilityPanels() {
+      const willOpen = utilityPanelsEl.hidden;
+      utilityPanelsEl.hidden = !willOpen;
+      if (appsToolBtn) {
+        appsToolBtn.classList.toggle("active", willOpen);
+      }
+      setSessionStatus(
+        willOpen ? "Apps tools opened: Projects, Upload, Documents." : "Apps tools collapsed.",
+        "muted"
+      );
+    }
+
+    function setActiveSession(nextSessionId, options = {}) {
+      const shouldPersist = options.persist !== false;
+      sessionId = nextSessionId;
+      sessionInfoEl.textContent = `Session: ${sessionId}`;
+
+      if (shouldPersist) {
+        saveSessionId(sessionId);
+      }
+    }
+
+    function initSessionId() {
+      const storedSessionId = readStoredSessionId();
+      if (storedSessionId && isValidUuid(storedSessionId)) {
+        setActiveSession(storedSessionId, { persist: false });
+        return;
+      }
+
+      setActiveSession(createSessionId());
+    }
+
+    function isMobileLayout() {
+      return window.matchMedia("(max-width: 900px)").matches;
+    }
+
+    function openSidebar() {
+      if (!isMobileLayout()) {
+        return;
+      }
+
+      appEl.classList.add("sidebar-open");
+    }
+
+    function closeSidebar() {
+      appEl.classList.remove("sidebar-open");
+    }
+
+    function openQuestionModal(prefill = "") {
+      questionModal.classList.add("open");
+      questionModal.setAttribute("aria-hidden", "false");
+      modalQuestionInput.value = prefill;
+      setTimeout(() => {
+        modalQuestionInput.focus();
+      }, 0);
+    }
+
+    function closeQuestionModal() {
+      questionModal.classList.remove("open");
+      questionModal.setAttribute("aria-hidden", "true");
+    }
+
+    function setUploadProgress(percent, label = "Uploading...") {
+      progressWrap.style.display = "block";
+      progressText.textContent = label;
+      progressPercent.textContent = `${percent}%`;
+      progressBar.style.width = `${percent}%`;
+      if (composerStatusEl) {
+        composerStatusEl.textContent = label;
+        composerStatusEl.style.color = "var(--muted)";
+      }
+      if (composerProgressWrap) {
+        composerProgressWrap.style.display = "block";
+        composerProgressText.textContent = label;
+        composerProgressPercent.textContent = `${percent}%`;
+        composerProgressBar.style.width = `${percent}%`;
+      }
+    }
+
+    function resetUploadProgress() {
+      setTimeout(() => {
+        progressWrap.style.display = "none";
+        progressBar.style.width = "0";
+        progressPercent.textContent = "0%";
+        if (composerProgressWrap) {
+          composerProgressWrap.style.display = "none";
+          composerProgressBar.style.width = "0";
+          composerProgressPercent.textContent = "0%";
+        }
+      }, 500);
+    }
+
+    function appendMessage(role, text, payload = null) {
+      const msg = document.createElement("article");
+      msg.className = `msg ${role}`;
+
+      const head = document.createElement("div");
+      head.className = "msg-head";
+
+      const roleLabel = document.createElement("span");
+      roleLabel.className = "role";
+      roleLabel.textContent = role === "user" ? "You" : "Assistant";
+      head.appendChild(roleLabel);
+
+      if (role === "ai") {
+        const confidenceBadge = document.createElement("span");
+        confidenceBadge.className = `confidence ${(payload?.confidence || "low").toLowerCase()}`;
+        confidenceBadge.textContent = `Confidence: ${payload?.confidence || "Low"}`;
+        head.appendChild(confidenceBadge);
+      }
+
+      const body = document.createElement("div");
+      body.textContent = text;
+      msg.appendChild(head);
+      msg.appendChild(body);
+
+      if (role === "ai" && payload?.sources?.length) {
+        const citationBox = document.createElement("div");
+        citationBox.className = "citations";
+
+        payload.sources.forEach((source, idx) => {
+          const details = document.createElement("details");
+          const summary = document.createElement("summary");
+          summary.textContent = `SOURCE ${idx + 1}: ${source.doc_name} | page ${source.page} | chunk ${source.chunk_index}`;
+          details.appendChild(summary);
+
+          const quote = document.createElement("div");
+          quote.className = "quote";
+          quote.textContent = source.quote || "No quote provided.";
+          details.appendChild(quote);
+
+          citationBox.appendChild(details);
+        });
+
+        msg.appendChild(citationBox);
+      }
+
+      chatEl.appendChild(msg);
+      chatEl.scrollTop = chatEl.scrollHeight;
+
+      return { msg, body };
+    }
+
+    function renderWelcomeMessage(message = "Upload a PDF and ask questions grounded in your documents.") {
+      chatEl.innerHTML = "";
+      appendMessage("ai", message, {
+        confidence: "Low",
+        sources: [],
+      });
+    }
+
+    function formatSessionOptionLabel(session) {
+      const shortId = session.session_id.slice(0, 8);
+      const messageCount = Number(session.message_count) || 0;
+      const preview = typeof session.preview === "string" && session.preview.trim()
+        ? session.preview.trim()
+        : "No messages yet";
+
+      return `${shortId} (${messageCount} msgs) - ${preview}`;
+    }
+
+    function normalizeSessions() {
+      const normalizedSessions = Array.isArray(sessionSummaries)
+        ? sessionSummaries.filter((session) => session && typeof session.session_id === "string")
+        : [];
+
+      if (sessionId && !normalizedSessions.some((session) => session.session_id === sessionId)) {
+        normalizedSessions.unshift({
+          session_id: sessionId,
+          message_count: 0,
+          preview: "Current session",
+        });
+      }
+
+      return normalizedSessions;
+    }
+
+    function filterSessions(sessions) {
+      const query = sessionSearchTerm.trim().toLowerCase();
+      if (!query) {
+        return sessions;
+      }
+
+      return sessions.filter((session) => {
+        const preview = typeof session.preview === "string" ? session.preview.toLowerCase() : "";
+        return session.session_id.toLowerCase().includes(query) || preview.includes(query);
+      });
+    }
+
+    async function openSessionFromList(targetSessionId) {
+      if (!targetSessionId) {
+        setSessionStatus("Select a chat session to load.", "danger");
+        return;
+      }
+
+      setActiveSession(targetSessionId);
+      renderSessionOptions();
+
+      try {
+        const hasHistory = await loadChatHistory(targetSessionId);
+        if (!hasHistory) {
+          renderWelcomeMessage("This session has no messages yet. Ask a question to begin.");
+        }
+        setSessionStatus("Session loaded.", "ok");
+      } catch (_) {
+        renderWelcomeMessage();
+        setSessionStatus("Could not load selected session.", "danger");
+      }
+
+      closeSidebar();
+    }
+
+    function renderRecentSessions(filteredSessions) {
+      recentSessionsListEl.innerHTML = "";
+
+      if (!filteredSessions.length) {
+        const emptyItem = document.createElement("li");
+        emptyItem.className = "recent-empty";
+        emptyItem.textContent = sessionSearchTerm.trim()
+          ? "No chats matched your search."
+          : "No recent chats yet.";
+        recentSessionsListEl.appendChild(emptyItem);
+        return;
+      }
+
+      filteredSessions.slice(0, 12).forEach((session) => {
+        const entry = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "recent-item";
+        if (session.session_id === sessionId) {
+          button.classList.add("active");
+        }
+
+        const previewText = document.createElement("span");
+        previewText.className = "recent-main";
+        previewText.textContent = typeof session.preview === "string" && session.preview.trim()
+          ? session.preview.trim()
+          : "Current session";
+
+        const metaText = document.createElement("span");
+        metaText.className = "recent-meta";
+        metaText.textContent = `${session.session_id.slice(0, 8)} • ${Number(session.message_count) || 0} msgs`;
+
+        button.append(previewText, metaText);
+        button.addEventListener("click", async () => {
+          await openSessionFromList(session.session_id);
+        });
+
+        entry.appendChild(button);
+        recentSessionsListEl.appendChild(entry);
+      });
+    }
+
+    function renderSessionOptions() {
+      const normalizedSessions = normalizeSessions();
+      const filteredSessions = filterSessions(normalizedSessions);
+      let visibleSessions = filteredSessions;
+
+      if (!visibleSessions.length) {
+        const activeSession = normalizedSessions.find((session) => session.session_id === sessionId);
+        visibleSessions = activeSession ? [activeSession] : [];
+      }
+
+      sessionSelectEl.innerHTML = "";
+
+      if (!visibleSessions.length) {
+        const fallbackOption = document.createElement("option");
+        fallbackOption.value = sessionId;
+        fallbackOption.textContent = `${sessionId.slice(0, 8)} (0 msgs) - Current session`;
+        sessionSelectEl.appendChild(fallbackOption);
+        renderRecentSessions([]);
+        return;
+      }
+
+      visibleSessions.forEach((session) => {
+        const option = document.createElement("option");
+        option.value = session.session_id;
+        option.textContent = formatSessionOptionLabel(session);
+        option.selected = session.session_id === sessionId;
+        sessionSelectEl.appendChild(option);
+      });
+
+      renderRecentSessions(sessionSearchTerm.trim() ? filteredSessions : visibleSessions);
+    }
+
+    async function loadSessionSummaries(showStatus = false) {
+      try {
+        const response = await fetch(`${API_BASE}/sessions`);
+        if (!response.ok) {
+          throw new Error("Failed to fetch sessions");
+        }
+
+        const data = await response.json();
+        sessionSummaries = Array.isArray(data.sessions) ? data.sessions : [];
+        renderSessionOptions();
+
+        if (showStatus) {
+          setSessionStatus("Sessions refreshed.", "ok");
+        }
+      } catch (_) {
+        sessionSummaries = [];
+        renderSessionOptions();
+
+        if (showStatus) {
+          setSessionStatus("Could not refresh chat sessions.", "danger");
+        }
+      }
+    }
+
+    async function loadChatHistory(targetSessionId) {
+      const response = await fetch(`${API_BASE}/history/${targetSessionId}`);
+      if (!response.ok) {
+        let detail = "Failed to load chat history.";
+        try {
+          const errData = await response.json();
+          detail = errData.detail || detail;
+        } catch (_) {}
+
+        throw new Error(detail);
+      }
+
+      const history = await response.json();
+      chatEl.innerHTML = "";
+
+      let renderedCount = 0;
+      (Array.isArray(history) ? history : []).forEach((item) => {
+        if (!item || typeof item.content !== "string") {
+          return;
+        }
+
+        if (item.role === "user") {
+          appendMessage("user", item.content);
+          renderedCount += 1;
+          return;
+        }
+
+        if (item.role === "assistant") {
+          appendMessage("ai", item.content, {
+            confidence: "Low",
+            sources: [],
+          });
+          renderedCount += 1;
+        }
+      });
+
+      return renderedCount > 0;
+    }
+
+    async function loadDocuments() {
+      try {
+        const response = await fetch(`${API_BASE}/documents`);
+        if (!response.ok) throw new Error("Failed to fetch documents");
+
+        const data = await response.json();
+        const docs = Array.isArray(data.documents) ? data.documents : [];
+
+        docsListEl.innerHTML = "";
+        docsEmptyEl.style.display = docs.length ? "none" : "block";
+
+        docs.forEach((doc) => {
+          const li = document.createElement("li");
+          li.textContent = doc;
+          docsListEl.appendChild(li);
+        });
+      } catch (error) {
+        docsListEl.innerHTML = "";
+        docsEmptyEl.style.display = "block";
+        docsEmptyEl.textContent = "Could not load documents.";
+      }
+    }
+
+    function uploadPdf(file) {
+      return new Promise((resolve, reject) => {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `${API_BASE}/upload`);
+
+        xhr.upload.onprogress = (event) => {
+          if (!event.lengthComputable) return;
+          const percent = Math.round((event.loaded / event.total) * 100);
+          setUploadProgress(percent, `Uploading ${file.name}`);
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            setUploadProgress(100, `Processed ${file.name}`);
+            try {
+              resolve(JSON.parse(xhr.responseText));
+            } catch (error) {
+              resolve({ message: "Upload completed." });
+            }
+          } else {
+            try {
+              const errPayload = JSON.parse(xhr.responseText);
+              reject(new Error(errPayload.detail || "Upload failed."));
+            } catch (error) {
+              reject(new Error("Upload failed."));
+            }
+          }
+        };
+
+        xhr.onerror = () => reject(new Error("Network error during upload."));
+        xhr.send(formData);
+      });
+    }
+
+    async function handleFiles(files) {
+      const pdfFiles = Array.from(files || []).filter(
+        (file) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")
+      );
+
+      if (!pdfFiles.length) {
+        uploadStatusEl.textContent = "Please upload a valid PDF file.";
+        uploadStatusEl.style.color = "var(--danger)";
+        if (composerStatusEl) {
+          composerStatusEl.textContent = "Please upload a valid PDF file.";
+          composerStatusEl.style.color = "var(--danger)";
+        }
+        return;
+      }
+
+      askBtn.disabled = true;
+      let uploadedCount = 0;
+      for (const file of pdfFiles) {
+        try {
+          const result = await uploadPdf(file);
+          uploadStatusEl.textContent = `${result.message || "Upload successful."} (${file.name})`;
+          uploadStatusEl.style.color = "var(--ok)";
+          if (composerStatusEl) {
+            composerStatusEl.textContent = `Processed ${file.name}`;
+            composerStatusEl.style.color = "var(--ok)";
+          }
+          uploadedCount += 1;
+        } catch (error) {
+          uploadStatusEl.textContent = error.message;
+          uploadStatusEl.style.color = "var(--danger)";
+          if (composerStatusEl) {
+            composerStatusEl.textContent = error.message;
+            composerStatusEl.style.color = "var(--danger)";
+          }
+        }
+      }
+
+      askBtn.disabled = false;
+      resetUploadProgress();
+      await loadDocuments();
+
+      if (uploadedCount > 0) {
+        openQuestionModal();
+      }
+    }
+
+    function setupUploadDnD() {
+      ["dragenter", "dragover"].forEach((eventName) => {
+        uploadZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          uploadZone.classList.add("dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach((eventName) => {
+        uploadZone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          uploadZone.classList.remove("dragover");
+        });
+      });
+
+      uploadZone.addEventListener("drop", (event) => {
+        const files = event.dataTransfer?.files;
+        handleFiles(files);
+      });
+
+      fileInput.addEventListener("change", (event) => {
+        handleFiles(event.target.files);
+      });
+    }
+
+    async function askWithStreaming(question) {
+      const response = await fetch(`${API_BASE}/ask?stream=true`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, session_id: sessionId }),
+      });
+
+      const contentType = response.headers.get("content-type") || "";
+
+      if (!response.ok) {
+        let detail = "Request failed.";
+        try {
+          const errData = await response.json();
+          detail = errData.detail || detail;
+        } catch (_) {}
+        throw new Error(detail);
+      }
+
+      if (!contentType.includes("text/event-stream") || !response.body) {
+        return response.json();
+      }
+
+      const placeholder = appendMessage("ai", "", {
+        confidence: "Low",
+        sources: [],
+      });
+      const textTarget = placeholder.body;
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finalPayload = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const blocks = buffer.split("\n\n");
+        buffer = blocks.pop() || "";
+
+        for (const block of blocks) {
+          const lines = block.split("\n");
+          const eventLine = lines.find((line) => line.startsWith("event:"));
+          const dataLine = lines.find((line) => line.startsWith("data:"));
+          if (!eventLine || !dataLine) continue;
+
+          const eventType = eventLine.replace("event:", "").trim();
+          const dataRaw = dataLine.replace("data:", "").trim();
+
+          if (eventType === "token") {
+            try {
+              const data = JSON.parse(dataRaw);
+              textTarget.textContent += data.token || "";
+              chatEl.scrollTop = chatEl.scrollHeight;
+            } catch (_) {}
+          }
+
+          if (eventType === "done") {
+            try {
+              finalPayload = JSON.parse(dataRaw);
+            } catch (_) {
+              finalPayload = null;
+            }
+          }
+
+          if (eventType === "error") {
+            try {
+              const data = JSON.parse(dataRaw);
+              throw new Error(data.detail || "Streaming error.");
+            } catch (_) {
+              throw new Error("Streaming error.");
+            }
+          }
+        }
+      }
+
+      if (!finalPayload) {
+        return {
+          answer: textTarget.textContent || "I could not find this in the uploaded documents.",
+          sources: [],
+          confidence: "Low",
+        };
+      }
+
+      placeholder.msg.remove();
+      return finalPayload;
+    }
+
+    async function askFallback(question) {
+      const response = await fetch(`${API_BASE}/ask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, session_id: sessionId }),
+      });
+
+      if (!response.ok) {
+        let detail = "Request failed.";
+        try {
+          const errData = await response.json();
+          detail = errData.detail || detail;
+        } catch (_) {}
+        throw new Error(detail);
+      }
+
+      return response.json();
+    }
+
+    async function submitQuestion(question) {
+      if (!question) return;
+
+      appendMessage("user", question);
+      askBtn.disabled = true;
+
+      try {
+        let payload;
+        try {
+          payload = await askWithStreaming(question);
+        } catch (streamError) {
+          payload = await askFallback(question);
+        }
+
+        appendMessage("ai", payload.answer || "No answer returned.", payload);
+        await loadSessionSummaries();
+      } catch (error) {
+        appendMessage("ai", `Error: ${error.message}`, {
+          confidence: "Low",
+          sources: [],
+        });
+      } finally {
+        askBtn.disabled = false;
+      }
+    }
+
+    askForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const question = questionInput.value.trim();
+      if (!question) return;
+
+      questionInput.value = "";
+      await submitQuestion(question);
+    });
+
+    clearBtn.addEventListener("click", async () => {
+      try {
+        await fetch(`${API_BASE}/history/${sessionId}`, { method: "DELETE" });
+      } catch (_) {}
+
+      renderWelcomeMessage("Chat cleared. Ask a new question whenever you are ready.");
+      await loadSessionSummaries(true);
+      setSessionStatus("Current session cleared.", "ok");
+    });
+
+    loadSessionBtn.addEventListener("click", async () => {
+      await openSessionFromList(sessionSelectEl.value);
+    });
+
+    newSessionBtn.addEventListener("click", async () => {
+      setActiveSession(createSessionId());
+      sessionSearchTerm = "";
+      sessionSearchInput.value = "";
+      renderSessionOptions();
+      renderWelcomeMessage("Started a new chat. Ask questions grounded in your uploaded documents.");
+      await loadSessionSummaries();
+      setSessionStatus("New chat session created.", "ok");
+      closeSidebar();
+    });
+
+    refreshSessionsBtn.addEventListener("click", async () => {
+      await Promise.all([loadSessionSummaries(true), loadDocuments()]);
+      setSessionStatus("Chat and document lists refreshed.", "ok");
+    });
+
+    focusSearchBtn.addEventListener("click", () => {
+      openSidebar();
+      sessionSearchInput.focus();
+      sessionSearchInput.select();
+    });
+
+    composerUploadBtn.addEventListener("click", () => {
+      fileInput.click();
+    });
+
+    if (imagesToolBtn) {
+      imagesToolBtn.addEventListener("click", () => {
+        questionInput.value = "What figures, tables, or visual descriptions appear in the uploaded documents?";
+        questionInput.focus();
+        setSessionStatus("Prepared an image-focused question prompt.", "muted");
+        closeSidebar();
+      });
+    }
+
+    if (appsToolBtn) {
+      appsToolBtn.addEventListener("click", () => {
+        toggleUtilityPanels();
+      });
+    }
+
+    if (researchToolBtn) {
+      researchToolBtn.addEventListener("click", () => {
+        questionInput.value = "Provide a deep, step-by-step summary grounded strictly in the uploaded documents, including key claims and evidence.";
+        questionInput.focus();
+        setSessionStatus("Prepared a deep research prompt.", "muted");
+        closeSidebar();
+      });
+    }
+
+    sessionSearchInput.addEventListener("input", (event) => {
+      sessionSearchTerm = String(event.target.value || "");
+      renderSessionOptions();
+    });
+
+    sessionSelectEl.addEventListener("change", () => {
+      setSessionStatus("Selected chat ready. Click Load selected chat.", "muted");
+    });
+
+    sidebarToggleBtn.addEventListener("click", openSidebar);
+    sidebarCloseBtn.addEventListener("click", closeSidebar);
+    sidebarBackdropEl.addEventListener("click", closeSidebar);
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        closeSidebar();
+        closeQuestionModal();
+      }
+    });
+
+    window.addEventListener("resize", () => {
+      if (!isMobileLayout()) {
+        closeSidebar();
+      }
+    });
+
+    refreshDocsBtn.addEventListener("click", loadDocuments);
+
+    async function initializeApp() {
+      initSessionId();
+      sessionSearchTerm = "";
+      sessionSearchInput.value = "";
+      utilityPanelsEl.hidden = true;
+      if (appsToolBtn) {
+        appsToolBtn.classList.remove("active");
+      }
+      setupUploadDnD();
+      closeSidebar();
+
+      await Promise.all([loadDocuments(), loadSessionSummaries()]);
+
+      try {
+        const hasHistory = await loadChatHistory(sessionId);
+        if (!hasHistory) {
+          renderWelcomeMessage();
+        }
+      } catch (_) {
+        renderWelcomeMessage();
+      }
+
+      setSessionStatus("Session ready.", "muted");
+    }
+
+    modalAskBtn.addEventListener("click", async () => {
+      const question = modalQuestionInput.value.trim();
+      if (!question) return;
+      closeQuestionModal();
+      await submitQuestion(question);
+    });
+
+    modalCloseBtn.addEventListener("click", () => {
+      closeQuestionModal();
+    });
+
+    questionModal.addEventListener("click", (event) => {
+      if (event.target?.getAttribute("data-close") === "true") {
+        closeQuestionModal();
+      }
+    });
+
+    initializeApp();
+  </script>
+</body>
+</html>
