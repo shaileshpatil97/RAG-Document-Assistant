@@ -25,3 +25,4 @@ data/vectorstore/*
 !data/vectorstore/.gitkeep
 .documents
 "documents/*.pdf" 
+"documents/*.pdf" 
